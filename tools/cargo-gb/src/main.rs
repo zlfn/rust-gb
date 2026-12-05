@@ -6,7 +6,7 @@ mod rom;
 mod toolchain;
 mod ui;
 
-use cargo_metadata::{Message, MetadataCommand};
+use cargo_metadata::{Message, MetadataCommand, TargetKind};
 use object::{Object, ObjectSection};
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
@@ -81,7 +81,7 @@ fn resolve_project() -> Result<Project, String> {
     let lib = root
         .targets
         .iter()
-        .find(|t| t.kind.iter().any(|k| k == "staticlib"))
+        .find(|t| t.kind.iter().any(|k| *k == TargetKind::StaticLib))
         .ok_or("the crate has no `staticlib` target")?;
 
     let release_dir = metadata
@@ -96,7 +96,7 @@ fn resolve_project() -> Result<Project, String> {
     let header = cwd.join("header.toml");
 
     Ok(Project {
-        name: root.name.clone(),
+        name: root.name.to_string(),
         staticlib,
         out_dir,
         header: header.exists().then_some(header),

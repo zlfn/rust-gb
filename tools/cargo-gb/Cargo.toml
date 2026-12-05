@@ -12,11 +12,11 @@ path = "src/main.rs"
 [dependencies]
 gb-bank-pack = { path = "../gb-bank-pack" }
 gb-header-fix = { path = "../gb-header-fix" }
-cargo_metadata = "0.18"
-object = "0.36"
+cargo_metadata = "0.23"
+object = "0.41"
 rustc-demangle = "0.1"
 anstyle = "1"
-anstream = "0.6"
-indicatif = "0.17"
+anstream = "1"
+indicatif = "0.18"
 textwrap = { version = "0.16", features = ["terminal_size"] }
 pico-args = "0.5"

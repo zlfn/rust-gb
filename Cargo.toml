@@ -43,7 +43,7 @@ document-features = "0.2"
 proc-macro-crate = "3"
 proc-macro2 = "1"
 quote = "1"
-syn = { version = "2", features = ["full"] }
+syn = { version = "3", features = ["full"] }
 
 [profile.release]
 opt-level = "s"

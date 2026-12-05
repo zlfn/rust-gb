@@ -8,7 +8,7 @@ use syn::token::Comma;
 use syn::visit_mut::{self, VisitMut};
 use syn::{
     parse2, parse_quote, Expr, FnArg, ImplItem, ImplItemFn, ItemFn, ItemImpl, ItemStatic,
-    ItemTrait, Pat, Path, ReturnType, Stmt, TraitItem, Type,
+    ItemTrait, Pat, Path, ReceiverKind, ReturnType, Safety, Stmt, TraitItem, Type,
 };
 
 /// The identifier an invoking crate reaches a dependency by.
@@ -468,18 +468,12 @@ fn typed_args(inputs: &Punctuated<FnArg, Comma>) -> (Vec<Type>, Vec<Ident>) {
 
 /// The receiver type expressed via `Self`, if `inputs` begins with one.
 fn receiver_ty(inputs: &Punctuated<FnArg, Comma>) -> Option<TokenStream> {
-    match inputs.first() {
-        Some(FnArg::Receiver(r)) => Some(if r.reference.is_some() {
-            if r.mutability.is_some() {
-                quote!(&mut Self)
-            } else {
-                quote!(&Self)
-            }
-        } else {
-            quote!(Self)
-        }),
-        _ => None,
-    }
+    Some(match inputs.first() {
+        Some(FnArg::Receiver(r)) if let ReceiverKind::Reference(_, _, Some(_)) = r.kind => quote!(&mut Self),
+        Some(FnArg::Receiver(r)) if let ReceiverKind::Reference(_, _, None) = r.kind => quote!(&Self),
+        Some(FnArg::Receiver(_)) => quote!(Self),
+        _ => return None,
+    })
 }
 
 /// Build the `BankedWarp::<FnTy, __BankGroup, ArgsTy>::new(callee, args)` expression
@@ -530,7 +524,7 @@ fn bank_fn(mut func: ItemFn) -> TokenStream {
     // `unsafe`: the body assumes its group's bank is mapped (it self-mints the
     // token), which only the `scope` in `BankedWarp`/`FarCall` guarantees. Marking it
     // unsafe makes a direct call from safe code a compile error, not silent UB.
-    func.sig.unsafety = Some(Default::default());
+    func.sig.safety = Safety::Unsafe(Default::default());
     func.attrs.retain(|a| !a.path().is_ident("inline"));
 
     let fn_ty = quote!(fn(#(#arg_tys),*) -> #output);
@@ -598,9 +592,9 @@ fn bank_impl(im: ItemImpl) -> TokenStream {
     let (ig, _tg, wc) = generics.split_for_impl();
     // The hidden bodies move to a sibling inherent block, so a trait impl's
     // `Self::Assoc` references must be re-qualified against the trait.
-    let trait_path: Option<Path> = trait_.as_ref().map(|(_, p, _)| p.clone());
+    let trait_path: Option<Path> = trait_.as_ref().map(|(p, _)| p.clone());
     let trait_prefix = match &trait_ {
-        Some((bang, path, for_)) => quote!(#bang #path #for_),
+        Some((path, for_)) => quote!(#path #for_),
         None => quote!(),
     };
 
@@ -672,7 +666,7 @@ fn bank_method(mut m: ImplItemFn, trait_path: Option<&Path>) -> (TokenStream, To
         // `unsafe`: like the free-fn case, the body self-mints its group's token,
         // sound only when the bank is already mapped (which `scope` guarantees on
         // every real call path). Making it unsafe blocks direct calls from safe code.
-        hm.sig.unsafety = Some(Default::default());
+        hm.sig.safety = Safety::Unsafe(Default::default());
         hm.attrs.retain(|a| !a.path().is_ident("inline"));
         if let Some(tp) = trait_path {
             SelfQualify { trait_path: tp }.visit_signature_mut(&mut hm.sig);
@@ -933,7 +927,7 @@ fn resident_impl(im: ItemImpl) -> TokenStream {
     }
     let self_ty = (*im.self_ty).clone();
     let trait_prefix = match &im.trait_ {
-        Some((bang, path, for_)) => quote!(#bang #path #for_),
+        Some((path, for_)) => quote!(#path #for_),
         None => quote!(),
     };
     let self_ident = match &self_ty {
@@ -1016,9 +1010,11 @@ fn resident_method(
     // fn-pointer type (where a higher-ranked `fn(&T, ..)` is what we want).
     let r_lt = syn::Lifetime::new("'__r", Span::mixed_site());
     let (impl_lt, recv_ty, elided_recv) = match inputs.first() {
-        Some(FnArg::Receiver(r)) if r.reference.is_some() => {
-            let m = &r.mutability;
+        Some(FnArg::Receiver(r)) if let ReceiverKind::Reference(_, _, Some(m)) = r.kind => {
             (quote!(<#r_lt>), Some(quote!(& #r_lt #m #self_ty)), Some(quote!(& #m #self_ty)))
+        }
+        Some(FnArg::Receiver(r)) if let ReceiverKind::Reference(_, _, None) = r.kind => {
+            (quote!(<#r_lt>), Some(quote!(& #r_lt #self_ty)), Some(quote!(& #self_ty)))
         }
         Some(FnArg::Receiver(_)) => (quote!(), Some(quote!(#self_ty)), Some(quote!(#self_ty))),
         _ => (quote!(), None, None),

@@ -6,5 +6,5 @@ authors.workspace = true
 description = "Game Boy ROM header configuration and patching"
 
 [dependencies]
-toml = "0.8"
+toml = "1.2"
 serde = { version = "1", features = ["derive"] }
