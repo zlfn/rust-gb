@@ -87,6 +87,11 @@ mod cgb {
             )
         }
 
+        /// Build a colour from its RGB555 representation; the top bit is masked.
+        pub const fn from_bits(color: u16) -> Self {
+            Color(color & 0x7FFF)
+        }
+
         /// Red, 0 to 31.
         pub const fn red(self) -> u8 {
             (self.0 & 0x1F) as u8
