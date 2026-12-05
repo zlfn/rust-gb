@@ -6,6 +6,9 @@ use voladdress::{Safe, Unsafe, VolAddress, VolBlock, VolGrid2d};
 /// One 8x8 2bpp tile: 16 bytes, two bytes per row.
 pub type Tile = [u8; 16];
 
+/// One 8x8 1bpp tile: 8 bytes, one byte per row.
+pub type CompressedTile = [u8; 8];
+
 /// Sprite attribute byte (`OamEntry::attr`).
 ///
 /// | Bit | Field | Access | Meaning |
